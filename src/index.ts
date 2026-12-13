@@ -4,7 +4,7 @@ import { buildBriefing, type Briefing } from "./briefing";
 import { berlinDate, berlinParts, berlinTime } from "./time";
 import { saveSubscription, sendPushAll } from "./push";
 
-const PUBLIC_PATHS = new Set(["/login.html", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/style.css", "/robots.txt"]);
+const PUBLIC_PATHS = new Set(["/login.html", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/style.css", "/robots.txt", "/privacy.html"]);
 
 const SECURITY_HEADERS: Record<string, string> = {
   "X-Robots-Tag": "noindex, nofollow, noarchive",
