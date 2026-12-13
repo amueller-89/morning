@@ -79,7 +79,7 @@ function header(b) {
   const forTomorrow = b.date > today;
   const night = hourBerlin() >= 18 || hourBerlin() < 6;
   const updated = fmtTime.format(new Date(b.generatedAt));
-  const btn = h("button", { class: "refresh", onclick: manualRefresh, "aria-label": "Refresh" }, svg(REFRESH_ICON), `Updated ${updated}`);
+  const btn = h("button", { class: "refresh", onclick: manualRefresh, "aria-label": "Refresh" }, svg(REFRESH_ICON), `Updated ${updated} · Refresh`);
   return h(
     "header",
     {},
@@ -315,7 +315,7 @@ function footer(b, lastError) {
 
 function pushButton() {
   if (!("PushManager" in window) || Notification.permission === "granted" && localStorage.pushOk) return null;
-  return h("button", { class: "faint small", onclick: enablePush }, "Enable 06:30 notification");
+  return h("button", { class: "btn", onclick: enablePush }, "🔔 06:30");
 }
 
 async function enablePush(ev) {

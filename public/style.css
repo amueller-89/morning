@@ -39,7 +39,7 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 header h1 { font-size: 24px; line-height: 1.15; margin: 6px 0 2px; font-weight: 650; letter-spacing: -.01em; }
 header .meta { display: flex; gap: 10px; align-items: center; }
 .illu { width: 64px; height: 64px; flex: none; }
-.refresh { color: var(--muted); font-size: 12.5px; display: inline-flex; gap: 5px; align-items: center; }
+.refresh { color: var(--blue); font-size: 12.5px; display: inline-flex; gap: 6px; align-items: center; background: var(--card); padding: 5px 11px 5px 9px; border-radius: 99px; margin-top: 4px; }
 .refresh[disabled] { opacity: .5; }
 .refresh svg { width: 13px; height: 13px; }
 .spin svg { animation: spin 1s linear infinite; }
