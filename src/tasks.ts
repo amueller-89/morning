@@ -12,6 +12,8 @@ export interface TaskItem {
   title: string;
   notes: string | null;
   due: string | null; // YYYY-MM-DD
+  links: { description: string; link: string }[]; // e.g. the Gmail message a task was created from
+  webViewLink: string | null;
 }
 
 async function call(token: string, path: string, init?: RequestInit): Promise<any> {
@@ -43,6 +45,8 @@ export async function listTasks(env: Env): Promise<TaskItem[]> {
             title: t.title,
             notes: t.notes ?? null,
             due: t.due ? t.due.slice(0, 10) : null, // Tasks stores date-only dues as midnight UTC
+            links: (t.links ?? []).filter((x: any) => /^https:\/\//.test(x.link ?? "")).map((x: any) => ({ description: x.description || x.type || "Link", link: x.link })),
+            webViewLink: /^https:\/\//.test(t.webViewLink ?? "") ? t.webViewLink : null,
           }),
         );
     }),

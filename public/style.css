@@ -145,7 +145,12 @@ details.routine[open] > summary::before { content: "▾ "; }
 .strip .leaveline { stroke: var(--mint); stroke-width: 1.5; stroke-dasharray: 2 3; }
 
 /* Tasks */
-.task { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); transition: opacity .4s; }
+.task { border-top: 1px solid var(--line); transition: opacity .4s; }
+.task > summary { list-style: none; display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 6px 0; cursor: pointer; }
+.task > summary::-webkit-details-marker { display: none; }
+.tdetail { padding: 0 0 10px 32px; display: grid; gap: 4px; font-size: 13px; }
+.tdetail a { color: var(--blue); }
+.tnotes { white-space: pre-wrap; color: var(--muted); }
 .task:first-of-type { border-top: 0; }
 .task .check { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--lavender); }
 .task.done { opacity: .35; }

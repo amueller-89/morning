@@ -478,8 +478,20 @@ const tomorrowStr = () => { const d = new Date(todayBerlin() + "T12:00:00Z"); d.
 
 function taskRow(t) {
   const btn = h("button", { class: "check", "aria-label": "Done" });
-  const row = h("div", { class: "task" }, btn, h("span", { class: "ttl" }, t.title), t.due ? h("span", { class: "due" + (t.due < todayStr() ? " over" : "") }, dueLabel(t.due)) : null);
-  btn.addEventListener("click", async () => {
+  const extra = [
+    t.notes ? h("div", { class: "tnotes" }, t.notes) : null,
+    ...t.links.map((l) => h("a", { href: l.link, target: "_blank", rel: "noopener" }, /mail\.google/.test(l.link) ? `✉ ${l.description}` : l.description)),
+    t.webViewLink ? h("a", { href: t.webViewLink, target: "_blank", rel: "noopener" }, "Open in Google Tasks") : null,
+    h("span", { class: "faint" }, t.listTitle),
+  ];
+  const row = h(
+    "details",
+    { class: "task" },
+    h("summary", {}, btn, h("span", { class: "ttl" }, t.title, t.links.length ? h("span", { class: "faint" }, " ✉") : null), t.due ? h("span", { class: "due" + (t.due < todayStr() ? " over" : "") }, dueLabel(t.due)) : h("span")),
+    h("div", { class: "tdetail" }, extra),
+  );
+  btn.addEventListener("click", async (ev) => {
+    ev.preventDefault(); // don't toggle the details
     row.classList.add("done");
     const r = await fetch("/api/tasks/complete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ list: t.list, id: t.id }) });
     if (!r.ok) { row.classList.remove("done"); alertInline("Couldn't complete that task."); }
@@ -522,7 +534,7 @@ function render(data) {
     $app.append(h("p", { class: "empty" }, "No briefing yet."), h("button", { class: "btn", onclick: manualRefresh }, "Generate now"));
     return;
   }
-  $app.append(header(b), weatherLine(b), ...flags(b), ...insightsBanners(b), commuteCard(b) || freeDayCard(b) || "", agendaCard(b), herCard(b) || "", $tasks, mailCard(b) || "", schoolMailCard(b) || "", comingUpCard(b) || "", routineMail(b) || "", footer(b, data.lastError));
+  $app.append(header(b), weatherLine(b), ...flags(b), ...insightsBanners(b), commuteCard(b) || freeDayCard(b) || "", $tasks, agendaCard(b), herCard(b) || "", mailCard(b) || "", schoolMailCard(b) || "", comingUpCard(b) || "", routineMail(b) || "", footer(b, data.lastError));
 }
 
 // ---------- data ----------
