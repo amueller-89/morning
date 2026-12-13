@@ -1,0 +1,340 @@
+// Morning: renders the stored briefing. No framework, no remote content.
+
+const $app = document.getElementById("app");
+const TZ = "Europe/Berlin";
+
+// ---------- tiny DOM helper (textContent only, so data can never inject HTML) ----------
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) el.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return el;
+}
+const svgNS = "http://www.w3.org/2000/svg";
+function svg(markup, cls) {
+  const t = document.createElement("template");
+  t.innerHTML = markup.trim(); // static markup authored here, never from data
+  const s = t.content.firstChild;
+  if (cls) s.setAttribute("class", cls);
+  return s;
+}
+
+// ---------- weather illustrations ----------
+const ILLU = {
+  sun: `<circle cx="32" cy="30" r="11" fill="#f5c88a"/><g stroke="#f5c88a" stroke-width="2.5" stroke-linecap="round"><line x1="32" y1="9" x2="32" y2="13"/><line x1="32" y1="47" x2="32" y2="51"/><line x1="11" y1="30" x2="15" y2="30"/><line x1="49" y1="30" x2="53" y2="30"/><line x1="17" y1="15" x2="20" y2="18"/><line x1="44" y1="42" x2="47" y2="45"/><line x1="47" y1="15" x2="44" y2="18"/><line x1="20" y1="42" x2="17" y2="45"/></g>`,
+  moon: `<path d="M38 14a16 16 0 1 0 12 26A13 13 0 0 1 38 14z" fill="#d9d4f5"/>`,
+  cloud: `<path d="M18 44h28a9 9 0 0 0 0-18 13 13 0 0 0-25-2 10 10 0 0 0-3 20z" fill="#9fb3d1"/>`,
+  smallSun: `<circle cx="22" cy="22" r="9" fill="#f5c88a"/>`,
+  rain: `<g stroke="#9cc7f2" stroke-width="2.5" stroke-linecap="round"><line x1="24" y1="50" x2="21" y2="56"/><line x1="33" y1="50" x2="30" y2="56"/><line x1="42" y1="50" x2="39" y2="56"/></g>`,
+  snow: `<g fill="#eef2f8"><circle cx="23" cy="53" r="2.2"/><circle cx="32" cy="56" r="2.2"/><circle cx="41" cy="53" r="2.2"/></g>`,
+  bolt: `<path d="M33 46l-6 10h6l-3 7 9-11h-6l3-6z" fill="#f5c88a"/>`,
+  fog: `<g stroke="#8d9bb3" stroke-width="2.5" stroke-linecap="round"><line x1="14" y1="50" x2="50" y2="50"/><line x1="18" y1="56" x2="46" y2="56"/></g>`,
+};
+function illu(icon, night) {
+  const parts = {
+    clear: [night ? ILLU.moon : ILLU.sun],
+    partly: [ILLU.smallSun, ILLU.cloud],
+    cloudy: [ILLU.cloud],
+    rain: [ILLU.cloud, ILLU.rain],
+    snow: [ILLU.cloud, ILLU.snow],
+    storm: [ILLU.cloud, ILLU.bolt],
+    fog: [ILLU.cloud, ILLU.fog],
+  }[icon] || [ILLU.cloud];
+  return svg(`<svg xmlns="${svgNS}" viewBox="0 0 64 64">${parts.join("")}</svg>`, "illu");
+}
+const REFRESH_ICON = `<svg xmlns="${svgNS}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>`;
+
+// ---------- formatting ----------
+const fmtTime = new Intl.DateTimeFormat("de-DE", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+const fmtDayLong = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });
+const fmtDayShort = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" });
+const dateAtNoon = (d) => new Date(d + "T12:00:00Z");
+const todayBerlin = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+const hourBerlin = () => +new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date());
+
+function greeting(name) {
+  const hr = hourBerlin();
+  const g = hr < 5 ? "Good night" : hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
+  return `${g}, ${name}.`;
+}
+
+function lineClass(l) {
+  const v = (l.vehicle || "").toUpperCase();
+  const n = (l.line || "").toUpperCase();
+  if (v === "SUBWAY" || /^U\d/.test(n)) return "U";
+  if (v.includes("RAIL") || /^S\d/.test(n)) return "S";
+  if (v === "TRAM" || /^M\d/.test(n)) return "T";
+  if (v === "BUS") return "B";
+  return "";
+}
+
+// ---------- sections ----------
+function header(b) {
+  const today = todayBerlin();
+  const forTomorrow = b.date > today;
+  const night = hourBerlin() >= 18 || hourBerlin() < 6;
+  const updated = fmtTime.format(new Date(b.generatedAt));
+  const btn = h("button", { class: "refresh", onclick: manualRefresh, "aria-label": "Refresh" }, svg(REFRESH_ICON), `Updated ${updated}`);
+  return h(
+    "header",
+    {},
+    h(
+      "div",
+      {},
+      h("div", { class: "eyebrow" }, `Berlin · ${fmtDayLong.format(dateAtNoon(b.date))}${forTomorrow ? " · tomorrow" : ""}`),
+      h("h1", {}, greeting(b.greetingName)),
+      h("div", { class: "meta" }, btn),
+    ),
+    b.weather ? illu(b.weather.icon, night && !forTomorrow) : null,
+  );
+}
+
+function weatherLine(b) {
+  const w = b.weather;
+  if (!w) return h("div", { class: "wx muted small" }, "Weather unavailable.");
+  const temp = w.tempAt ? `${w.tempAt.temp}°` : `${w.min}° / ${w.max}°`;
+  const bits = [w.summary, ...w.tips];
+  const details = h(
+    "details",
+    { class: "more" },
+    h("summary", {}, "Weather details"),
+    h(
+      "div",
+      { class: "small muted" },
+      h("div", {}, `Min ${w.min}° · Max ${w.max}°` + (w.tempAt ? ` · ${w.tempAt.temp}° around ${w.tempAt.time}` : "")),
+      h("div", {}, w.precip.window ? `Precipitation likely ${w.precip.window} (up to ${w.precip.probMax}%, ${w.precip.sum} mm)` : `Dry (max ${w.precip.probMax}% chance)`),
+      w.warnings.map((x) => h("div", { class: "conflict" }, `⚠ ${x.headline}`)),
+      h("div", { class: "faint" }, "Open-Meteo · DWD via Bright Sky"),
+    ),
+  );
+  return h(
+    "div",
+    {},
+    h("div", { class: "wx" }, h("span", { class: "temp" }, temp), h("span", { class: "tips" }, bits.join(" · "))),
+    w.warnings.length ? h("div", { class: "banner coral" }, `⚠ ${w.warnings.map((x) => x.headline).join(" · ")}`) : null,
+    h("div", { class: "wx-more" }, details),
+  );
+}
+
+function routeChips(c) {
+  const out = [];
+  c.legs.forEach((l) => {
+    if (l.mode !== "TRANSIT") return;
+    if (out.length) out.push(h("span", { class: "arrow" }, "›"));
+    out.push(h("span", { class: `line ${lineClass(l)}` }, l.line || "?"), h("span", { class: "small muted" }, `${l.from} ${l.depart || ""}`));
+  });
+  return h("div", { class: "route" }, out);
+}
+
+function commuteCard(b) {
+  const s = b.school;
+  if (!s?.teaching) return null;
+  const c = b.commute;
+  if (!c || !c.best) {
+    return h(
+      "section",
+      { class: "card accent coral" },
+      h("div", { class: "head" }, h("span", { class: "eyebrow" }, "Graues Kloster")),
+      h("div", {}, `Arrive by ${s.arrival}. `, b.sources.commute?.ok === false ? "Routing unavailable right now." : "No connection found."),
+    );
+  }
+  const best = c.best;
+  const tone = best.marginMin < 3 ? "coral" : best.marginMin < 6 ? "amber" : "mint";
+  const earlier = c.alternatives.find((a) => a.leave < best.leave);
+  return h(
+    "section",
+    { class: `card accent ${tone}` },
+    h("div", { class: "head" }, h("span", { class: "eyebrow" }, "Graues Kloster"), h("a", { class: "pill", href: c.mapsUrl, target: "_blank", rel: "noopener" }, "Maps")),
+    h("div", { class: "leave" }, "Leave home by ", h("b", {}, best.leave)),
+    routeChips(best),
+    h(
+      "div",
+      { class: "small muted" },
+      `Arrive ${best.arrive} · ${best.marginMin} min buffer · ${best.transfers === 0 ? "direct" : best.transfers + " transfer" + (best.transfers > 1 ? "s" : "")}`,
+      earlier ? ` · Earlier: ${earlier.leave}` : "",
+    ),
+    h(
+      "details",
+      { class: "more" },
+      h("summary", {}, "Route & alternatives"),
+      h(
+        "ul",
+        { class: "legs" },
+        best.legs.map((l) =>
+          l.mode === "WALK"
+            ? h("li", {}, h("span", { class: "muted" }, `${l.minutes} min`), h("span", { class: "muted" }, "Walk"))
+            : h(
+                "li",
+                {},
+                h("span", {}, l.depart || ""),
+                h("span", {}, h("span", { class: `line ${lineClass(l)}` }, l.line), ` ${l.from} → ${l.to}`, h("span", { class: "faint" }, ` · ${l.stops ?? "?"} stops, arr. ${l.arrive || ""}`)),
+              ),
+        ),
+      ),
+      c.alternatives.map((a) =>
+        h("div", { class: "alt" }, h("b", {}, a.leave), ` → ${a.arrive} `, h("span", { class: "muted" }, a.legs.filter((l) => l.mode === "TRANSIT").map((l) => l.line).join(" › ")), a.marginMin < 3 ? h("span", { class: "note" }, " tight") : null),
+      ),
+      h("div", { class: "faint small", style: null }, c.basis === "planned" ? "Based on the published timetable." : "Checked against live data."),
+    ),
+  );
+}
+
+function freeDayCard(b) {
+  const f = b.freeDay;
+  if (!f) return null;
+  const rows = [];
+  const label = f.holiday ? f.holiday : f.weekend ? "Weekend" : b.school?.reason || "No teaching today";
+  if (f.firstEvent) rows.push(h("div", {}, `First up: ${f.firstEvent.title} at ${fmtTime.format(new Date(f.firstEvent.start))}`));
+  else rows.push(h("div", {}, "No appointments in your calendars."));
+  if (f.longestFree && f.longestFree.minutes >= 90) {
+    const hrs = Math.floor(f.longestFree.minutes / 60), m = f.longestFree.minutes % 60;
+    rows.push(h("div", { class: "muted small" }, `Longest free stretch: ${fmtTime.format(new Date(f.longestFree.from))}–${fmtTime.format(new Date(f.longestFree.to))} (${hrs} h${m ? " " + m + " min" : ""})`));
+  }
+  const w = b.weather;
+  if (w && w.precip.probMax < 30 && w.max >= 5 && f.longestFree?.minutes >= 120) rows.push(h("div", { class: "small", style: null }, "Dry enough for something outdoors."));
+  return h("section", { class: "card accent lavender" }, h("div", { class: "head" }, h("span", { class: "eyebrow" }, label)), rows);
+}
+
+function agendaItems(b) {
+  const items = [];
+  for (const l of b.school?.teaching ? b.school.lessons : [])
+    items.push({ sort: l.start, time: l.start, title: l.kind === "class" ? `${l.label} · ${l.periods}` : l.label, sub: `${l.start}–${l.end}`, note: l.note, lesson: true });
+  for (const e of b.agenda)
+    items.push({
+      sort: e.allDay ? "00:00" : e.startLocal,
+      time: e.allDay ? "all day" : e.startLocal,
+      title: e.title,
+      tag: e.role === "school" ? "Schule" : e.role === "holiday" ? "Feiertag" : e.calendar !== "Primary" ? e.calendar : null,
+      sub: [e.allDay ? null : `${e.startLocal}–${e.endLocal}`, e.location].filter(Boolean).join(" · "),
+      desc: e.description,
+      link: e.link,
+      conflict: b.conflicts.some(([x, y]) => x === e.title || y === e.title),
+    });
+  return items.sort((x, y) => x.sort.localeCompare(y.sort));
+}
+
+function agendaCard(b) {
+  if (b.sources.calendar?.ok === false) return h("section", { class: "card" }, h("div", { class: "eyebrow" }, "Today"), h("p", { class: "empty" }, "Calendar unavailable."));
+  const items = agendaItems(b);
+  const title = b.date > todayBerlin() ? "Tomorrow" : "Today";
+  return h(
+    "section",
+    { class: "card" },
+    h("div", { class: "head" }, h("span", { class: "eyebrow" }, title), b.school?.short ? h("span", { class: "pill", style: null }, "Kurzstunden") : null),
+    items.length
+      ? h(
+          "ul",
+          { class: "tl" },
+          items.map((it) =>
+            h(
+              "li",
+              { class: it.lesson ? "lesson" : "" },
+              h(
+                "details",
+                {},
+                h("summary", {}, h("span", { class: "t" }, it.time), h("span", { class: it.conflict ? "conflict" : "" }, it.title, it.note ? h("div", { class: "note" }, it.note) : null), h("span", { class: "tag" }, it.tag || "")),
+                h("div", { class: "detail" }, it.sub || "", it.desc ? "\n" + it.desc : "", it.link ? h("div", {}, h("a", { href: it.link, target: "_blank", rel: "noopener" }, "Open in Calendar")) : null),
+              ),
+            ),
+          ),
+        )
+      : h("p", { class: "empty" }, "Nothing scheduled."),
+    b.conflicts.length ? h("div", { class: "conflict small" }, `Overlap: ${b.conflicts.map((c) => c.join(" ↔ ")).join(", ")}`) : null,
+  );
+}
+
+function herCard(b) {
+  const her = b.her;
+  if (!her) return null;
+  const rows = [];
+  if (her.empty) rows.push(h("p", { class: "empty" }, "No entries in her calendar (that doesn't mean she's free)."));
+  for (const a of her.away) rows.push(h("div", { class: "note" }, `Away: ${a.title}`));
+  for (const e of her.events.filter((e) => !(e.allDay && e.multiDay)))
+    rows.push(h("div", { class: "tl-row" }, h("span", { class: "t muted" }, e.allDay ? "all day  " : `${e.startLocal}–${e.endLocal}  `), e.title));
+  if (her.sharedEvening) rows.push(h("div", { class: "small muted" }, `♡ ${her.sharedEvening}`));
+  return h("section", { class: "card accent pink" }, h("div", { class: "head" }, h("span", { class: "eyebrow" }, "Her day")), rows);
+}
+
+function comingUpCard(b) {
+  if (!b.comingUp?.length) return null;
+  return h(
+    "section",
+    { class: "card accent amber" },
+    h("div", { class: "head" }, h("span", { class: "eyebrow" }, "Coming up at school")),
+    b.comingUp.slice(0, 6).map((u) => h("div", { class: "small" }, h("b", {}, fmtDayShort.format(dateAtNoon(u.date))), ` · ${u.title} `, h("span", { class: "faint" }, u.tag))),
+  );
+}
+
+function flags(b) {
+  const out = [];
+  if (b.needsReconnect)
+    out.push(h("div", { class: "banner coral" }, "Google access expired. ", h("a", { href: "/auth/login" }, "Reconnect")));
+  if (b.school?.teaching && b.school.short) out.push(h("div", { class: "banner amber" }, "Shortened school day: Kurzstundenplan."));
+  for (const f of b.school?.flags ?? []) out.push(h("div", { class: "banner amber" }, `Check: ${f}`));
+  return out;
+}
+
+function footer(b, lastError) {
+  const bad = Object.entries(b.sources).filter(([, s]) => !s.ok);
+  return h(
+    "div",
+    {},
+    h("div", { class: "foot" }, h("a", { class: "btn", href: "intent://#Intent;package=com.google.android.gm;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end" }, "Open Gmail"), h("a", { class: "faint", href: "/auth/logout" }, "Sign out")),
+    h(
+      "div",
+      { class: "status" },
+      `Briefing for ${fmtDayShort.format(dateAtNoon(b.date))} · generated ${new Date(b.generatedAt).toLocaleString("de-DE", { timeZone: TZ })}`,
+      bad.length ? h("div", { class: "conflict" }, `Unavailable: ${bad.map(([k, s]) => `${k} (${s.error})`).join("; ")}`) : null,
+      b.missingCalendars?.length ? h("div", {}, `Not found in your calendar list: ${b.missingCalendars.join(", ")}`) : null,
+      lastError ? h("div", { class: "note" }, `Last refresh failed at ${new Date(lastError.at).toLocaleString("de-DE", { timeZone: TZ })}; showing the last good briefing.`) : null,
+    ),
+  );
+}
+
+function render(data) {
+  const b = data.briefing;
+  $app.replaceChildren();
+  if (!b) {
+    $app.append(h("p", { class: "empty" }, "No briefing yet."), h("button", { class: "btn", onclick: manualRefresh }, "Generate now"));
+    return;
+  }
+  $app.append(header(b), weatherLine(b), ...flags(b), commuteCard(b) || freeDayCard(b) || "", agendaCard(b), herCard(b) || "", comingUpCard(b) || "", footer(b, data.lastError));
+}
+
+// ---------- data ----------
+async function load() {
+  try {
+    const r = await fetch("/api/briefing", { cache: "no-store" });
+    if (r.status === 401) return (location.href = "/login.html");
+    render(await r.json());
+  } catch {
+    if (!$app.querySelector("header")) $app.replaceChildren(h("p", { class: "empty" }, "Offline and nothing cached yet."));
+  }
+}
+
+async function manualRefresh(ev) {
+  const btn = ev?.currentTarget;
+  if (btn) { btn.disabled = true; btn.classList.add("spin"); }
+  try {
+    const r = await fetch("/api/refresh", { method: "POST" });
+    const j = await r.json();
+    if (!r.ok) alertInline(j.error || "Refresh failed");
+    else await load();
+  } finally {
+    if (btn) { btn.disabled = false; btn.classList.remove("spin"); }
+  }
+}
+
+function alertInline(msg) {
+  $app.prepend(h("div", { class: "banner amber" }, msg));
+}
+
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && load());
+window.addEventListener("focus", load);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+load();
