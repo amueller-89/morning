@@ -119,7 +119,17 @@ export async function buildBriefing(env: Env, kind: Briefing["kind"], now = new 
   // ---- Agenda: my calendars + holidays + relevant school notices, deduped ----
   if (sources.calendar.ok) {
     const relevantSchool = (b.school?.notices ?? []).filter((n) => !/^unterricht\b/i.test(n.title));
-    const day = dedupe([...onDate(holidays, date), ...onDate(mine, date), ...relevantSchool]);
+    const lessons = b.school?.teaching ? b.school.lessons : [];
+    const isLessonDup = (e: CalEvent) =>
+      !e.allDay &&
+      lessons.some((l) => {
+        if (e.startLocal == null) return false;
+        const sameStart = e.startLocal === l.start;
+        const overlaps = e.startLocal < l.end && (e.endLocal ?? "") > l.start;
+        const looksLikeLesson = /unterricht|bereitschaft|vertretung|stunde/i.test(e.title) || e.title.toLowerCase().includes(l.label.toLowerCase());
+        return (sameStart && looksLikeLesson) || (overlaps && e.title.toLowerCase().includes(l.label.toLowerCase()));
+      });
+    const day = dedupe([...onDate(holidays, date), ...onDate(mine, date).filter((e) => !isLessonDup(e)), ...relevantSchool]);
     day.sort((x, y) => (x.allDay === y.allDay ? x.start.localeCompare(y.start) : x.allDay ? -1 : 1));
     b.agenda = day;
     b.conflicts = conflicts(onDate(mine, date)).map(([x, y]) => [x.title, y.title]);

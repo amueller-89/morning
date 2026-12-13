@@ -98,7 +98,10 @@ function weatherLine(b) {
   const w = b.weather;
   if (!w) return h("div", { class: "wx muted small" }, "Weather unavailable.");
   const temp = w.tempAt ? `${w.tempAt.temp}°` : `${w.min}° / ${w.max}°`;
-  const bits = [w.summary, ...w.tips];
+  // Warnings already say frost/ice; don't repeat them as tips.
+  const warned = w.warnings.map((x) => x.headline.toLowerCase()).join(" ");
+  const tips = w.tips.filter((t) => !(t === "Icy" && /ic|glätte|glatteis/.test(warned)));
+  const bits = [`${w.min}–${w.max}°`, ...tips, ...w.warnings.map((x) => "⚠ " + x.headline)];
   const details = h(
     "details",
     { class: "more" },
@@ -116,7 +119,6 @@ function weatherLine(b) {
     "div",
     {},
     h("div", { class: "wx" }, h("span", { class: "temp" }, temp), h("span", { class: "tips" }, bits.join(" · "))),
-    w.warnings.length ? h("div", { class: "banner coral" }, `⚠ ${w.warnings.map((x) => x.headline).join(" · ")}`) : null,
     h("div", { class: "wx-more" }, details),
   );
 }

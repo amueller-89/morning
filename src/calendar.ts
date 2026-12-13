@@ -117,7 +117,7 @@ export function onDate(events: CalEvent[], date: string): CalEvent[] {
 export function dedupe(events: CalEvent[]): CalEvent[] {
   const seen = new Map<string, CalEvent>();
   for (const ev of events) {
-    const key = ev.title.trim().toLowerCase().replace(/\s+/g, " ") + "|" + ev.start;
+    const key = ev.title.trim().toLowerCase().replace(/\s+/g, " ") + "|" + (ev.allDay ? ev.start : new Date(ev.start).getTime());
     if (!seen.has(key)) seen.set(key, ev);
   }
   return [...seen.values()];

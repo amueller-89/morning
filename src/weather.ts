@@ -73,13 +73,12 @@ export async function getWeather(date: string, keyTime: string | null): Promise<
   const tips: string[] = [];
   const morningMin = Math.min(...h.temperature_2m.slice(5, 10));
   const wetEarlier = h.precipitation.slice(0, 10).some((x: number) => x > 0);
-  if (morningMin <= 1 && (wetEarlier || snow)) tips.push("Icy pavements likely");
-  else if (morningMin <= 0) tips.push("Possible frost on paths");
+  if (morningMin <= 1 && (wetEarlier || snow)) tips.push("Icy");
   const snowy = snow || icon === "snow";
-  if (snowy) tips.push("Snow possible" + (window ? ` ${window}` : ""));
-  else if (probMax >= 50) tips.push("Bring an umbrella");
-  if (max <= 5) tips.push("Warm jacket");
-  if ((j.daily.wind_gusts_10m_max[0] ?? 0) >= 60) tips.push("Strong gusts");
+  const win = window ? ` ${window.replace(/:00/g, "")}` : "";
+  if (snowy) tips.push("Snow" + win);
+  else if (probMax >= 50) tips.push("Umbrella" + win);
+  if ((j.daily.wind_gusts_10m_max[0] ?? 0) >= 60) tips.push("Gusty");
 
   return {
     icon,
@@ -93,6 +92,12 @@ export async function getWeather(date: string, keyTime: string | null): Promise<
   };
 }
 
+function shortWarning(a: any): string {
+  // DWD headlines are shouty ("Official WARNING of FROST"); the event name is enough.
+  const ev = String(a.event_en || a.event_de || a.headline_en || "").toLowerCase();
+  return ev ? ev[0].toUpperCase() + ev.slice(1) : "Weather warning";
+}
+
 async function getWarnings(date: string): Promise<Weather["warnings"]> {
   const r = await fetch(`https://api.brightsky.dev/alerts?lat=${HOME.lat}&lon=${HOME.lon}`);
   if (!r.ok) throw new Error(`Bright Sky ${r.status}`);
@@ -102,7 +107,7 @@ async function getWarnings(date: string): Promise<Weather["warnings"]> {
   return (j.alerts ?? [])
     .filter((a: any) => new Date(a.onset).getTime() < dayEnd && (!a.expires || new Date(a.expires).getTime() > dayStart))
     .map((a: any) => ({
-      headline: a.headline_en || a.headline_de,
+      headline: shortWarning(a),
       severity: a.severity,
       from: a.onset,
       to: a.expires,
