@@ -409,7 +409,7 @@ function mailRow(m, compact) {
         h("div", { class: "small muted" }, `${m.from} <${m.fromAddr}>`),
         h("div", { class: "small muted" }, `${m.subject} · ${fmtMailDate.format(new Date(m.date))}`),
         m.attachments?.length ? h("div", { class: "small faint" }, "📎 " + m.attachments.map((a) => `${a.name} (${Math.max(1, Math.round(a.size / 1024))} KB)`).join(", ")) : null,
-        h("a", { class: "pill gm", href: `https://mail.google.com/mail/u/0/#all/${m.threadId || m.id}`, target: "_blank", rel: "noopener" }, "Open in Gmail"),
+        gmailButton(m),
         h("div", { class: "mail-text" }, j?.body || "(Body no longer stored.)"),
       ].filter(Boolean));
     } catch {
@@ -417,6 +417,16 @@ function mailRow(m, compact) {
     }
   });
   return det;
+}
+
+// Gmail's Android app has no deep link to a single message. On Android: copy the subject, open the app.
+const GMAIL_APP = "intent://#Intent;package=com.google.android.gm;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end";
+function gmailButton(m) {
+  if (!/Android/i.test(navigator.userAgent))
+    return h("a", { class: "pill gm", href: `https://mail.google.com/mail/u/0/#all/${m.threadId || m.id}`, target: "_blank", rel: "noopener" }, "Open in Gmail");
+  const a = h("a", { class: "pill gm", href: GMAIL_APP }, "Open in Gmail (subject copied)");
+  a.addEventListener("click", () => { navigator.clipboard?.writeText(m.subject).catch(() => {}); });
+  return a;
 }
 
 function insightsBanners(b) {
