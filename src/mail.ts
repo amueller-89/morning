@@ -29,6 +29,7 @@ export interface MailSection {
   insights: string[];
   triaged: boolean;
   since: string;
+  school: MailItem[]; // forwarded school mail: sender + subject only, never sent to Claude
 }
 
 interface RawMail extends Omit<MailItem, "summary" | "action" | "urgency" | "group" | "amount" | "carried"> {
@@ -91,8 +92,10 @@ function parseFrom(v: string): { name: string; addr: string } {
   return m ? { name: m[1].trim() || m[2], addr: m[2].toLowerCase() } : { name: v.trim(), addr: v.trim().toLowerCase() };
 }
 
-async function fetchMails(token: string, sinceSec: number): Promise<RawMail[]> {
-  const q = encodeURIComponent(`in:inbox after:${sinceSec} -category:social`);
+const SCHOOL_QUERY = "(label:schule OR label:school OR to:eggk.de)";
+
+async function fetchMails(token: string, sinceSec: number, query = `in:inbox -category:social -${SCHOOL_QUERY}`): Promise<RawMail[]> {
+  const q = encodeURIComponent(`${query} after:${sinceSec}`);
   const list = await gget(token, `messages?q=${q}&maxResults=${MAX_MESSAGES}`);
   const ids: { id: string }[] = list.messages ?? [];
   const mails = await Promise.all(
@@ -169,11 +172,11 @@ export async function buildMail(env: Env, token: string, context: string, schedu
   const lastScheduled = Number((await env.KV.get("mail:lastScheduled")) ?? 0);
   const base = scheduled ? lastScheduled : prevScheduled || lastScheduled;
   const sinceSec = Math.floor((base || Date.now() - 24 * 3600e3) / 1000) - 600; // 10 min overlap
-  const mails = await fetchMails(token, sinceSec);
+  const [mails, schoolMails] = await Promise.all([fetchMails(token, sinceSec), fetchMails(token, sinceSec, SCHOOL_QUERY)]);
 
   // Store bodies separately; the dashboard fetches one when it is expanded.
   await Promise.all(
-    mails.map((m) =>
+    [...mails, ...schoolMails].map((m) =>
       env.KV.put(`mail:body:${m.id}`, JSON.stringify({ body: m.body, attachments: m.attachments, from: m.from, fromAddr: m.fromAddr, subject: m.subject, date: m.date }), {
         expirationTtl: 14 * 86400,
       }),
@@ -205,6 +208,7 @@ export async function buildMail(env: Env, token: string, context: string, schedu
       insights: [],
       triaged: false,
       since: new Date(sinceSec * 1000).toISOString(),
+      school: [],
     };
   } else {
     const t = mails.length ? await triage(env, mails, context) : { emails: [], insights: [] };
@@ -214,8 +218,10 @@ export async function buildMail(env: Env, token: string, context: string, schedu
       const e = byId.get(m.id);
       (e?.category === "routine" ? routine : important).push(toItem(m, e));
     }
-    section = { important, routine, insights: t.insights, triaged: true, since: new Date(sinceSec * 1000).toISOString() };
+    section = { important, routine, insights: t.insights, triaged: true, since: new Date(sinceSec * 1000).toISOString(), school: [] };
   }
+
+  section.school = schoolMails.map((m) => toItem(m));
 
   // Carry over important mail from the last 3 days that isn't in this batch.
   const prev = (await env.KV.get<MailItem[]>("mail:open", "json")) ?? [];

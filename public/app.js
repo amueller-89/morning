@@ -438,6 +438,18 @@ function mailCard(b) {
   );
 }
 
+function schoolMailCard(b) {
+  const s = b.mail?.school ?? [];
+  if (!s.length) return null;
+  return h(
+    "section",
+    { class: "card accent blue" },
+    h("div", { class: "head" }, h("span", { class: "eyebrow" }, `School mail · ${s.length}`)),
+    s.slice(0, 6).map((x) => mailRow(x, false)),
+    s.length > 6 ? h("details", { class: "more" }, h("summary", {}, `${s.length - 6} more`), s.slice(6).map((x) => mailRow(x, false))) : null,
+  );
+}
+
 function routineMail(b) {
   const r = b.mail?.routine ?? [];
   if (!r.length) return null;
@@ -466,7 +478,7 @@ function render(data) {
     $app.append(h("p", { class: "empty" }, "No briefing yet."), h("button", { class: "btn", onclick: manualRefresh }, "Generate now"));
     return;
   }
-  $app.append(header(b), weatherLine(b), ...flags(b), ...insightsBanners(b), commuteCard(b) || freeDayCard(b) || "", agendaCard(b), herCard(b) || "", mailCard(b) || "", comingUpCard(b) || "", routineMail(b) || "", footer(b, data.lastError));
+  $app.append(header(b), weatherLine(b), ...flags(b), ...insightsBanners(b), commuteCard(b) || freeDayCard(b) || "", agendaCard(b), herCard(b) || "", mailCard(b) || "", schoolMailCard(b) || "", comingUpCard(b) || "", routineMail(b) || "", footer(b, data.lastError));
 }
 
 // ---------- data ----------
