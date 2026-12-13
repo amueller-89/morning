@@ -15,5 +15,9 @@
     "typescript": "^7.0.2",
     "wrangler": "^4.173.1"
   },
-  "private": true
+  "private": true,
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "zod": "^4.6.7"
+  }
 }

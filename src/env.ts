@@ -11,4 +11,5 @@ export interface Env {
   TOKEN_KEY: string; // base64url, 32 random bytes
   VAPID_PUBLIC: string;
   VAPID_PRIVATE_JWK: string;
+  ANTHROPIC_API_KEY?: string; // optional: enables email summaries
 }

@@ -101,7 +101,7 @@ function weatherLine(b) {
   // Warnings already say frost/ice; don't repeat them as tips.
   const warned = w.warnings.map((x) => x.headline.toLowerCase()).join(" ");
   const tips = w.tips.filter((t) => !(t === "Icy" && /ic|glätte|glatteis/.test(warned)));
-  const bits = [`${w.min}–${w.max}°`, ...tips, ...w.warnings.map((x) => "⚠ " + x.headline)];
+  const bits = [`${w.min}° / ${w.max}°`, ...tips, ...w.warnings.map((x) => "⚠ " + x.headline)];
   const details = h(
     "details",
     { class: "more" },
@@ -337,6 +337,83 @@ async function enablePush(ev) {
   }
 }
 
+// ---------- mail ----------
+const fmtMailDate = new Intl.DateTimeFormat("de-DE", { timeZone: TZ, weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+function mailRow(m, compact) {
+  const body = h("div", { class: "mail-body" });
+  const det = h(
+    "details",
+    { class: "mail" + (compact ? " compact" : "") },
+    h(
+      "summary",
+      {},
+      h("span", { class: "who" }, m.group && compact ? m.group : m.from),
+      h("span", { class: "what" }, m.summary || m.subject, m.amount ? ` · ${m.amount}` : ""),
+      m.action && !compact ? h("div", { class: "note" }, `→ ${m.action}`) : null,
+      m.carried ? h("span", { class: "faint small" }, " (earlier)") : null,
+    ),
+    body,
+  );
+  det.addEventListener("toggle", async () => {
+    if (!det.open || body.dataset.loaded) return;
+    body.dataset.loaded = "1";
+    body.append(h("div", { class: "faint small" }, "Loading…"));
+    try {
+      const r = await fetch(`/api/mail/${m.id}`);
+      const j = r.ok ? await r.json() : null;
+      body.replaceChildren(
+        h("div", { class: "small muted" }, `${m.from} <${m.fromAddr}>`),
+        h("div", { class: "small muted" }, `${m.subject} · ${fmtMailDate.format(new Date(m.date))}`),
+        m.attachments?.length ? h("div", { class: "small faint" }, "📎 " + m.attachments.map((a) => `${a.name} (${Math.max(1, Math.round(a.size / 1024))} KB)`).join(", ")) : null,
+        h("div", { class: "mail-text" }, j?.body || "(Body no longer stored.)"),
+      );
+    } catch {
+      body.replaceChildren(h("div", { class: "faint small" }, "Couldn't load this email."));
+    }
+  });
+  return det;
+}
+
+function insightsBanners(b) {
+  return (b.mail?.insights ?? []).map((t) => h("div", { class: "banner blue" }, t));
+}
+
+function mailCard(b) {
+  const m = b.mail;
+  if (!m) return b.sources.mail?.ok === false ? h("section", { class: "card" }, h("div", { class: "eyebrow" }, "Needs attention"), h("p", { class: "empty" }, "Mail unavailable.")) : null;
+  if (!m.important.length) return null;
+  const urgent = m.important.some((x) => x.urgency === "high");
+  return h(
+    "section",
+    { class: `card accent ${urgent ? "coral" : "amber"}` },
+    h("div", { class: "head" }, h("span", { class: "eyebrow" }, m.triaged ? "Needs attention" : "Primary inbox")),
+    m.important.slice(0, 8).map((x) => mailRow(x, false)),
+    m.important.length > 8 ? h("details", { class: "more" }, h("summary", {}, `${m.important.length - 8} more`), m.important.slice(8).map((x) => mailRow(x, false))) : null,
+  );
+}
+
+function routineMail(b) {
+  const r = b.mail?.routine ?? [];
+  if (!r.length) return null;
+  const groups = new Map();
+  for (const m of r) {
+    const k = m.group || m.from;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(m);
+  }
+  return h(
+    "details",
+    { class: "routine" },
+    h("summary", {}, `Routine mail / ${String(r.length).padStart(2, "0")}`),
+    [...groups.entries()].map(([k, ms]) =>
+      ms.length === 1
+        ? mailRow(ms[0], true)
+        : h("details", { class: "mail compact" }, h("summary", {}, h("span", { class: "who" }, k), h("span", { class: "what" }, `${ms.length} emails`)), h("div", { class: "nested" }, ms.map((x) => mailRow({ ...x, group: null }, true)))),
+    ),
+  );
+}
+
 function render(data) {
   const b = data.briefing;
   $app.replaceChildren();
@@ -344,7 +421,7 @@ function render(data) {
     $app.append(h("p", { class: "empty" }, "No briefing yet."), h("button", { class: "btn", onclick: manualRefresh }, "Generate now"));
     return;
   }
-  $app.append(header(b), weatherLine(b), ...flags(b), commuteCard(b) || freeDayCard(b) || "", agendaCard(b), herCard(b) || "", comingUpCard(b) || "", footer(b, data.lastError));
+  $app.append(header(b), weatherLine(b), ...flags(b), ...insightsBanners(b), commuteCard(b) || freeDayCard(b) || "", agendaCard(b), mailCard(b) || "", herCard(b) || "", comingUpCard(b) || "", routineMail(b) || "", footer(b, data.lastError));
 }
 
 // ---------- data ----------

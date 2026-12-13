@@ -7,6 +7,7 @@ import { listCalendars, fetchEvents, onDate, dedupe, conflicts, type CalEvent } 
 import { getWeather, type Weather } from "./weather";
 import { planCommute, type Commute } from "./commute";
 import { addLiveCheck } from "./transit";
+import { buildMail, type MailSection } from "./mail";
 import { schoolDay, upcoming, type SchoolDay, type Upcoming } from "./school";
 import { addDays, berlinDate, berlinParts, berlinTime, weekdayOf } from "./time";
 
@@ -26,6 +27,7 @@ export interface Briefing {
   her: HerDay | null;
   comingUp: Upcoming[];
   freeDay: FreeDay | null;
+  mail: MailSection | null;
   sources: Record<string, SourceState>;
   needsReconnect: boolean;
   missingCalendars: string[];
@@ -74,6 +76,7 @@ export async function buildBriefing(env: Env, kind: Briefing["kind"], now = new 
     her: null,
     comingUp: [],
     freeDay: null,
+    mail: null,
     sources,
     needsReconnect: false,
     missingCalendars: [],
@@ -162,6 +165,22 @@ export async function buildBriefing(env: Env, kind: Briefing["kind"], now = new 
     sources.weather = { ok: true };
   } catch (e) {
     sources.weather = { ok: false, error: err(e) };
+  }
+
+  // ---- Mail (last: triage gets the day's agenda as context) ----
+  try {
+    const token = await googleAccessToken(env);
+    const ctx = [
+      `Date: ${date}`,
+      ...b.agenda.map((e) => `${e.allDay ? "all day" : e.startLocal} ${e.title}${e.location ? " @ " + e.location : ""}`),
+      ...(b.school?.teaching ? [`Teaching day, arrive ${b.school.arrival}`] : []),
+    ].join("\n");
+    b.mail = await buildMail(env, token, ctx, kind !== "manual");
+    sources.mail = { ok: true };
+    if (!b.mail.triaged) sources.mailSummaries = { ok: false, error: "no Claude API key set; showing Gmail's own sorting" };
+  } catch (e) {
+    if (e instanceof ReconnectNeeded) b.needsReconnect = true;
+    sources.mail = { ok: false, error: err(e) };
   }
 
   return b;

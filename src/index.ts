@@ -3,6 +3,7 @@ import { callback, isAuthed, login, logout } from "./auth";
 import { buildBriefing, type Briefing } from "./briefing";
 import { berlinDate, berlinParts, berlinTime } from "./time";
 import { saveSubscription, sendPushAll } from "./push";
+import { mailBody } from "./mail";
 
 const PUBLIC_PATHS = new Set(["/login", "/login.html", "/privacy", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/style.css", "/robots.txt", "/privacy.html"]);
 
@@ -82,6 +83,10 @@ export default {
       return withHeaders(json({ briefing: b }));
     }
 
+    if (path.startsWith("/api/mail/") && req.method === "GET") {
+      const m = await mailBody(env, path.slice("/api/mail/".length));
+      return withHeaders(m ? json(m) : json({ error: "not found" }, 404));
+    }
     if (path === "/api/push/key") return withHeaders(json({ key: env.VAPID_PUBLIC }));
     if (path === "/api/push/subscribe" && req.method === "POST") {
       const sub = (await req.json()) as { endpoint: string };
