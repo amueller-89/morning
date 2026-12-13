@@ -400,12 +400,12 @@ function mailRow(m, compact) {
     try {
       const r = await fetch(`/api/mail/${m.id}`);
       const j = r.ok ? await r.json() : null;
-      body.replaceChildren(
+      body.replaceChildren(...[
         h("div", { class: "small muted" }, `${m.from} <${m.fromAddr}>`),
         h("div", { class: "small muted" }, `${m.subject} · ${fmtMailDate.format(new Date(m.date))}`),
         m.attachments?.length ? h("div", { class: "small faint" }, "📎 " + m.attachments.map((a) => `${a.name} (${Math.max(1, Math.round(a.size / 1024))} KB)`).join(", ")) : null,
         h("div", { class: "mail-text" }, j?.body || "(Body no longer stored.)"),
-      );
+      ].filter(Boolean));
     } catch {
       body.replaceChildren(h("div", { class: "faint small" }, "Couldn't load this email."));
     }
@@ -512,8 +512,8 @@ async function loadTasks() {
     const rest = j.tasks.filter((t) => !(t.due && t.due <= tomorrowStr()));
     $tasks.replaceChildren(
       h("div", { class: "head" }, h("span", { class: "eyebrow" }, `Tasks · ${j.tasks.length}`)),
-      soon.length ? soon.map(taskRow) : h("p", { class: "empty small" }, "Nothing due today or tomorrow."),
-      rest.length ? h("details", { class: "more" }, h("summary", {}, `${rest.length} more`), rest.map(taskRow)) : null,
+      ...(soon.length ? soon.map((t) => taskRow(t)) : [h("p", { class: "empty small" }, "Nothing due today or tomorrow.")]),
+      rest.length ? h("details", { class: "more" }, h("summary", {}, `${rest.length} more`), rest.map((t) => taskRow(t))) : "",
     );
   } catch {
     /* offline: keep whatever is shown */
