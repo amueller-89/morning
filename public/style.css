@@ -161,3 +161,6 @@ details.routine[open] > summary::before { content: "▾ "; }
 
 .early { margin-top: 8px; font-size: 13.5px; color: var(--amber); }
 .early b { font-weight: 700; }
+
+.strip .snowg { fill: #e8eef8; text-anchor: middle; }
+.strip .raing { fill: var(--blue); text-anchor: middle; }

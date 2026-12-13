@@ -141,11 +141,11 @@ function timeline(hours, b) {
     s.append(e);
     return e;
   };
-  // precipitation bars (opacity = probability, height = amount)
+  // precipitation as self-explanatory glyphs: ❄ snow, 💧 rain; fainter = less likely, bigger = heavier
   hours.forEach((x, i) => {
-    if (x.p < 15) return;
-    const hgt = Math.max(5, Math.min(barMax, 5 + (x.mm / 2) * barMax));
-    el("rect", { x: i * dx + 2, y: barBase - hgt, width: dx - 4, height: hgt, rx: 2, class: x.snow ? "snowbar" : "rainbar", "fill-opacity": (0.25 + 0.75 * x.p / 100).toFixed(2) });
+    if (x.p < 20) return;
+    const size = x.mm >= 1 ? 13 : x.mm >= 0.3 ? 11 : 9;
+    el("text", { x: (i + 0.5) * dx, y: barBase - 2, class: x.snow ? "snowg" : "raing", "font-size": size, "fill-opacity": (0.3 + 0.7 * x.p / 100).toFixed(2) }, x.snow ? "❄" : "●");
   });
   // temperature curve
   const pts = hours.map((x, i) => `${(i + 0.5) * dx},${y(x.t)}`).join(" ");
