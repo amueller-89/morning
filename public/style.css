@@ -133,3 +133,13 @@ details.routine[open] > summary::before { content: "▾ "; }
 .mail.compact .who { font-weight: 500; color: var(--muted); }
 .mail.compact .what { color: var(--muted); }
 .nested { padding-left: 12px; }
+
+/* Weather strip */
+.strip { width: 100%; height: auto; display: block; margin: 6px 0 2px; overflow: visible; }
+.strip .tline { fill: none; stroke: var(--amber); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.strip .tlabel { fill: var(--text); font-size: 10px; text-anchor: middle; }
+.strip .hlabel { fill: var(--faint); font-size: 9px; text-anchor: middle; }
+.strip .rainbar { fill: var(--blue); }
+.strip .snowbar { fill: #e8eef8; }
+.strip .zero { stroke: var(--line); stroke-dasharray: 3 3; }
+.strip .leaveline { stroke: var(--mint); stroke-width: 1.5; stroke-dasharray: 2 3; }

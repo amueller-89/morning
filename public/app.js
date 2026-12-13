@@ -119,8 +119,53 @@ function weatherLine(b) {
     "div",
     {},
     h("div", { class: "wx" }, h("span", { class: "temp" }, temp), h("span", { class: "tips" }, bits.join(" · "))),
+    w.hourly?.length ? timeline(w.hourly, b) : null,
     h("div", { class: "wx-more" }, details),
   );
+}
+
+// One-line day strip: temperature curve, precipitation bars, key hours labelled.
+function timeline(hours, b) {
+  const W = 360, H = 64, top = 14, curveH = 22, barBase = 58, barMax = 16;
+  const n = hours.length, dx = W / n;
+  const ts = hours.map((x) => x.t), tmin = Math.min(...ts), tmax = Math.max(...ts), span = Math.max(1, tmax - tmin);
+  const y = (t) => top + curveH - ((t - tmin) / span) * curveH;
+  const s = document.createElementNS(svgNS, "svg");
+  s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  s.setAttribute("class", "strip");
+  const el = (tag, attrs, text) => {
+    const e = document.createElementNS(svgNS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text != null) e.textContent = text;
+    s.append(e);
+    return e;
+  };
+  // freezing line
+  if (tmin < 0 && tmax > 0) el("line", { x1: 0, x2: W, y1: y(0), y2: y(0), class: "zero" });
+  // precipitation bars (opacity = probability, height = amount)
+  hours.forEach((x, i) => {
+    if (x.p < 15) return;
+    const hgt = Math.max(2, Math.min(barMax, (x.mm / 2) * barMax));
+    el("rect", { x: i * dx + 2, y: barBase - hgt, width: dx - 4, height: hgt, rx: 2, class: x.snow ? "snowbar" : "rainbar", "fill-opacity": (0.25 + 0.75 * x.p / 100).toFixed(2) });
+  });
+  // temperature curve
+  const pts = hours.map((x, i) => `${(i + 0.5) * dx},${y(x.t)}`).join(" ");
+  el("polyline", { points: pts, class: "tline" });
+  // labels every 3 hours
+  hours.forEach((x, i) => {
+    if (x.h % 3) return;
+    const cx = (i + 0.5) * dx;
+    el("text", { x: cx, y: y(x.t) - 5, class: "tlabel" }, `${Math.round(x.t)}°`);
+    el("text", { x: cx, y: H - 1, class: "hlabel" }, String(x.h));
+  });
+  // departure marker
+  const leave = b.commute?.best?.leave;
+  if (leave) {
+    const hh = +leave.slice(0, 2) + +leave.slice(3) / 60;
+    const i = hh - hours[0].h;
+    if (i >= 0 && i < n) el("line", { x1: (i + 0.5) * dx, x2: (i + 0.5) * dx, y1: 4, y2: barBase, class: "leaveline" });
+  }
+  return s;
 }
 
 function routeChips(c) {

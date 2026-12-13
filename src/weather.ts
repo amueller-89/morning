@@ -12,6 +12,7 @@ export interface Weather {
   precip: { probMax: number; window: string | null; sum: number; snow: boolean };
   warnings: { headline: string; severity: string; from: string; to: string }[];
   tips: string[];
+  hourly: { h: number; t: number; p: number; mm: number; snow: boolean }[]; // 06-23 local
 }
 
 // WMO weather codes -> icon key + German-ish short label in English.
@@ -80,7 +81,18 @@ export async function getWeather(date: string, keyTime: string | null): Promise<
   else if (probMax >= 50) tips.push("Umbrella" + win);
   if ((j.daily.wind_gusts_10m_max[0] ?? 0) >= 60) tips.push("Gusty");
 
+  const hourly: Weather["hourly"] = [];
+  for (let i = 6; i <= 23 && i < h.time.length; i++)
+    hourly.push({
+      h: i,
+      t: Math.round(h.temperature_2m[i] * 10) / 10,
+      p: h.precipitation_probability[i] ?? 0,
+      mm: h.precipitation[i] ?? 0,
+      snow: (h.snowfall[i] ?? 0) > 0,
+    });
+
   return {
+    hourly,
     icon,
     summary: label,
     tempAt,
