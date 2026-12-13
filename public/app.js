@@ -144,7 +144,8 @@ function commuteCard(b) {
     );
   }
   const best = c.best;
-  const tone = best.marginMin < 3 ? "coral" : best.marginMin < 6 ? "amber" : "mint";
+  const sev = c.live?.severity;
+  const tone = sev === "major" || best.marginMin < 3 ? "coral" : sev === "minor" || best.marginMin < 6 ? "amber" : "mint";
   const earlier = c.alternatives.find((a) => a.leave < best.leave);
   return h(
     "section",
@@ -158,6 +159,7 @@ function commuteCard(b) {
       `Arrive ${best.arrive} · ${best.marginMin} min buffer · ${best.transfers === 0 ? "direct" : best.transfers + " transfer" + (best.transfers > 1 ? "s" : "")}`,
       earlier ? ` · Earlier: ${earlier.leave}` : "",
     ),
+    liveLines(c),
     h(
       "details",
       { class: "more" },
@@ -179,9 +181,24 @@ function commuteCard(b) {
       c.alternatives.map((a) =>
         h("div", { class: "alt" }, h("b", {}, a.leave), ` → ${a.arrive} `, h("span", { class: "muted" }, a.legs.filter((l) => l.mode === "TRANSIT").map((l) => l.line).join(" › ")), a.marginMin < 3 ? h("span", { class: "note" }, " tight") : null),
       ),
-      h("div", { class: "faint small", style: null }, c.basis === "planned" ? "Based on the published timetable." : "Checked against live data."),
+      h("div", { class: "faint small" }, c.live ? `Live check (VBB) at ${fmtTime.format(new Date(c.live.checkedAt))}.` : "Based on the published timetable."),
     ),
   );
+}
+
+function liveLines(c) {
+  if (!c.live) return null;
+  const out = [];
+  for (const l of c.live.legs) {
+    if (l.cancelled) out.push(h("div", { class: "conflict small" }, `${l.line} ${l.planned} from ${l.stop} is cancelled`));
+    else if (l.delayMin != null && l.delayMin >= 2) out.push(h("div", { class: "note" }, `${l.line} +${l.delayMin} min`));
+    for (const r of l.remarks) out.push(h("div", { class: "note" }, `${l.line}: ${r}`));
+  }
+  if (c.liveAlternative) {
+    const a = c.liveAlternative.connection;
+    out.push(h("div", { class: "small" }, "Safer: leave ", h("b", {}, a.leave), ` → ${a.arrive} via ${a.legs.filter((l) => l.mode === "TRANSIT").map((l) => l.line).join(" › ")}`));
+  }
+  return out.length ? h("div", { class: "live" }, out) : null;
 }
 
 function freeDayCard(b) {
@@ -196,7 +213,7 @@ function freeDayCard(b) {
     rows.push(h("div", { class: "muted small" }, `Longest free stretch: ${fmtTime.format(new Date(f.longestFree.from))}–${fmtTime.format(new Date(f.longestFree.to))} (${hrs} h${m ? " " + m + " min" : ""})`));
   }
   const w = b.weather;
-  if (w && w.precip.probMax < 30 && w.max >= 5 && f.longestFree?.minutes >= 120) rows.push(h("div", { class: "small", style: null }, "Dry enough for something outdoors."));
+  if (w && w.precip.probMax < 30 && w.max >= 5 && f.longestFree?.minutes >= 120) rows.push(h("div", { class: "small" }, "Dry enough for something outdoors."));
   return h("section", { class: "card accent lavender" }, h("div", { class: "head" }, h("span", { class: "eyebrow" }, label)), rows);
 }
 
@@ -225,7 +242,7 @@ function agendaCard(b) {
   return h(
     "section",
     { class: "card" },
-    h("div", { class: "head" }, h("span", { class: "eyebrow" }, title), b.school?.short ? h("span", { class: "pill", style: null }, "Kurzstunden") : null),
+    h("div", { class: "head" }, h("span", { class: "eyebrow" }, title), b.school?.short ? h("span", { class: "pill" }, "Kurzstunden") : null),
     items.length
       ? h(
           "ul",
@@ -284,7 +301,7 @@ function footer(b, lastError) {
   return h(
     "div",
     {},
-    h("div", { class: "foot" }, h("a", { class: "btn", href: "intent://#Intent;package=com.google.android.gm;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end" }, "Open Gmail"), h("a", { class: "faint", href: "/auth/logout" }, "Sign out")),
+    h("div", { class: "foot" }, h("a", { class: "btn", href: "intent://#Intent;package=com.google.android.gm;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end" }, "Open Gmail"), pushButton(), h("a", { class: "faint", href: "/auth/logout" }, "Sign out")),
     h(
       "div",
       { class: "status" },
@@ -294,6 +311,28 @@ function footer(b, lastError) {
       lastError ? h("div", { class: "note" }, `Last refresh failed at ${new Date(lastError.at).toLocaleString("de-DE", { timeZone: TZ })}; showing the last good briefing.`) : null,
     ),
   );
+}
+
+function pushButton() {
+  if (!("PushManager" in window) || Notification.permission === "granted" && localStorage.pushOk) return null;
+  return h("button", { class: "faint small", onclick: enablePush }, "Enable 06:30 notification");
+}
+
+async function enablePush(ev) {
+  try {
+    if ((await Notification.requestPermission()) !== "granted") return alertInline("Notifications are blocked in Chrome settings.");
+    const { key } = await (await fetch("/api/push/key")).json();
+    const reg = await navigator.serviceWorker.ready;
+    const raw = Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw }));
+    const r = await fetch("/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub) });
+    if (!r.ok) throw new Error("subscribe failed");
+    localStorage.pushOk = "1";
+    await fetch("/api/push/test", { method: "POST" });
+    ev.currentTarget?.remove?.();
+  } catch (e) {
+    alertInline("Could not enable notifications: " + e.message);
+  }
 }
 
 function render(data) {
