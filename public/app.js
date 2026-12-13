@@ -409,6 +409,7 @@ function mailRow(m, compact) {
         h("div", { class: "small muted" }, `${m.from} <${m.fromAddr}>`),
         h("div", { class: "small muted" }, `${m.subject} · ${fmtMailDate.format(new Date(m.date))}`),
         m.attachments?.length ? h("div", { class: "small faint" }, "📎 " + m.attachments.map((a) => `${a.name} (${Math.max(1, Math.round(a.size / 1024))} KB)`).join(", ")) : null,
+        h("a", { class: "pill gm", href: `https://mail.google.com/mail/u/0/#all/${m.threadId || m.id}`, target: "_blank", rel: "noopener" }, "Open in Gmail"),
         h("div", { class: "mail-text" }, j?.body || "(Body no longer stored.)"),
       ].filter(Boolean));
     } catch {
