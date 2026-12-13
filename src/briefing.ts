@@ -6,6 +6,7 @@ import { googleAccessToken, ReconnectNeeded } from "./auth";
 import { listCalendars, fetchEvents, onDate, dedupe, conflicts, type CalEvent } from "./calendar";
 import { getWeather, type Weather } from "./weather";
 import { planCommute, type Commute } from "./commute";
+import { addLiveCheck } from "./transit";
 import { schoolDay, upcoming, type SchoolDay, type Upcoming } from "./school";
 import { addDays, berlinDate, berlinParts, berlinTime, weekdayOf } from "./time";
 
@@ -124,8 +125,15 @@ export async function buildBriefing(env: Env, kind: Briefing["kind"], now = new 
   // ---- Commute (teaching days only) ----
   if (b.school?.teaching && b.school.arrival) {
     try {
-      b.commute = await planCommute(env.MAPS_API_KEY, date, b.school.arrival, false);
+      b.commute = await planCommute(env.MAPS_API_KEY, date, b.school.arrival, kind !== "evening");
       sources.commute = { ok: true };
+      try {
+        await addLiveCheck(date, b.commute);
+        sources.transitLive = { ok: true };
+      } catch (e) {
+        sources.transitLive = { ok: false, error: err(e) };
+        b.commute.basis = "planned";
+      }
     } catch (e) {
       sources.commute = { ok: false, error: err(e) };
     }

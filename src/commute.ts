@@ -2,6 +2,7 @@
 
 import { HOME, MIN_MARGIN_MIN, SCHOOL } from "./config";
 import { berlinTime, hhmm } from "./time";
+import type { LiveCheck } from "./transit";
 
 export interface Leg {
   mode: "WALK" | "TRANSIT";
@@ -34,6 +35,8 @@ export interface Commute {
   alternatives: Connection[];
   mapsUrl: string;
   basis: "planned" | "live-checked";
+  live?: LiveCheck;
+  liveAlternative?: { connection: Connection; live: LiveCheck };
 }
 
 const FIELD_MASK = [

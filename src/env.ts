@@ -9,4 +9,6 @@ export interface Env {
   MAPS_API_KEY: string;
   SESSION_SECRET: string;
   TOKEN_KEY: string; // base64url, 32 random bytes
+  VAPID_PUBLIC: string;
+  VAPID_PRIVATE_JWK: string;
 }

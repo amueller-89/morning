@@ -1,7 +1,8 @@
 import type { Env } from "./env";
 import { callback, isAuthed, login, logout } from "./auth";
 import { buildBriefing, type Briefing } from "./briefing";
-import { berlinParts } from "./time";
+import { berlinDate, berlinParts, berlinTime } from "./time";
+import { saveSubscription, sendPushAll } from "./push";
 
 const PUBLIC_PATHS = new Set(["/login.html", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/style.css", "/robots.txt"]);
 
@@ -81,6 +82,15 @@ export default {
       return withHeaders(json({ briefing: b }));
     }
 
+    if (path === "/api/push/key") return withHeaders(json({ key: env.VAPID_PUBLIC }));
+    if (path === "/api/push/subscribe" && req.method === "POST") {
+      const sub = (await req.json()) as { endpoint: string };
+      if (!sub?.endpoint?.startsWith("https://")) return withHeaders(json({ error: "bad subscription" }, 400));
+      await saveSubscription(env, sub);
+      return withHeaders(json({ ok: true }));
+    }
+    if (path === "/api/push/test" && req.method === "POST") return withHeaders(json(await sendPushAll(env)));
+
     if (path.startsWith("/api/")) return withHeaders(json({ error: "not found" }, 404));
     // App shell and service worker; never cache HTML at the edge.
     return withHeaders(await env.ASSETS.fetch(req), path === "/" || path.endsWith(".html") ? { "Cache-Control": "no-store" } : {});
@@ -91,6 +101,14 @@ export default {
     const p = berlinParts(new Date(event.scheduledTime));
     const mins = p.hour * 60 + p.minute;
     if (Math.abs(mins - (23 * 60 + 30)) <= 10) ctx.waitUntil(refresh(env, "evening"));
-    else if (Math.abs(mins - (6 * 60 + 28)) <= 10) ctx.waitUntil(refresh(env, "morning"));
+    else if (Math.abs(mins - (6 * 60 + 28)) <= 10)
+      ctx.waitUntil(
+        refresh(env, "morning").finally(async () => {
+          // Notify at 06:30 sharp-ish: wait out the remainder if the refresh was quick.
+          const wait = berlinTime(berlinDate(new Date()), "06:30").getTime() - Date.now();
+          if (wait > 0 && wait < 5 * 60000) await new Promise((r) => setTimeout(r, wait));
+          await sendPushAll(env);
+        }),
+      );
   },
 } satisfies ExportedHandler<Env>;
