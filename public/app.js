@@ -471,6 +471,50 @@ function routineMail(b) {
   );
 }
 
+// ---------- tasks (fetched live, separate from the briefing) ----------
+const $tasks = h("section", { class: "card accent lavender", id: "tasks" });
+const todayStr = () => todayBerlin();
+const tomorrowStr = () => { const d = new Date(todayBerlin() + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+
+function taskRow(t) {
+  const btn = h("button", { class: "check", "aria-label": "Done" });
+  const row = h("div", { class: "task" }, btn, h("span", { class: "ttl" }, t.title), t.due ? h("span", { class: "due" + (t.due < todayStr() ? " over" : "") }, dueLabel(t.due)) : null);
+  btn.addEventListener("click", async () => {
+    row.classList.add("done");
+    const r = await fetch("/api/tasks/complete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ list: t.list, id: t.id }) });
+    if (!r.ok) { row.classList.remove("done"); alertInline("Couldn't complete that task."); }
+    else setTimeout(() => row.remove(), 600);
+  });
+  return row;
+}
+
+function dueLabel(d) {
+  if (d < todayStr()) return "overdue";
+  if (d === todayStr()) return "today";
+  if (d === tomorrowStr()) return "tomorrow";
+  return fmtDayShort.format(dateAtNoon(d));
+}
+
+async function loadTasks() {
+  try {
+    const r = await fetch("/api/tasks", { cache: "no-store" });
+    const j = await r.json();
+    if (!r.ok) {
+      $tasks.replaceChildren(h("div", { class: "head" }, h("span", { class: "eyebrow" }, "Tasks")), j.reconnect ? h("p", { class: "empty" }, "Tasks need permission. ", h("a", { href: "/auth/login" }, "Reconnect Google")) : h("p", { class: "empty" }, "Tasks unavailable."));
+      return;
+    }
+    const soon = j.tasks.filter((t) => t.due && t.due <= tomorrowStr());
+    const rest = j.tasks.filter((t) => !(t.due && t.due <= tomorrowStr()));
+    $tasks.replaceChildren(
+      h("div", { class: "head" }, h("span", { class: "eyebrow" }, `Tasks · ${j.tasks.length}`)),
+      soon.length ? soon.map(taskRow) : h("p", { class: "empty small" }, "Nothing due today or tomorrow."),
+      rest.length ? h("details", { class: "more" }, h("summary", {}, `${rest.length} more`), rest.map(taskRow)) : null,
+    );
+  } catch {
+    /* offline: keep whatever is shown */
+  }
+}
+
 function render(data) {
   const b = data.briefing;
   $app.replaceChildren();
@@ -478,7 +522,7 @@ function render(data) {
     $app.append(h("p", { class: "empty" }, "No briefing yet."), h("button", { class: "btn", onclick: manualRefresh }, "Generate now"));
     return;
   }
-  $app.append(header(b), weatherLine(b), ...flags(b), ...insightsBanners(b), commuteCard(b) || freeDayCard(b) || "", agendaCard(b), herCard(b) || "", mailCard(b) || "", schoolMailCard(b) || "", comingUpCard(b) || "", routineMail(b) || "", footer(b, data.lastError));
+  $app.append(header(b), weatherLine(b), ...flags(b), ...insightsBanners(b), commuteCard(b) || freeDayCard(b) || "", agendaCard(b), herCard(b) || "", $tasks, mailCard(b) || "", schoolMailCard(b) || "", comingUpCard(b) || "", routineMail(b) || "", footer(b, data.lastError));
 }
 
 // ---------- data ----------
@@ -487,6 +531,7 @@ async function load() {
     const r = await fetch("/api/briefing", { cache: "no-store" });
     if (r.status === 401) return (location.href = "/login");
     render(await r.json());
+    loadTasks();
   } catch {
     if (!$app.querySelector("header")) $app.replaceChildren(h("p", { class: "empty" }, "Offline and nothing cached yet."));
   }

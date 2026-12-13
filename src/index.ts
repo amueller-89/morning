@@ -4,6 +4,8 @@ import { buildBriefing, type Briefing } from "./briefing";
 import { berlinDate, berlinParts, berlinTime } from "./time";
 import { saveSubscription, sendPushAll } from "./push";
 import { mailBody } from "./mail";
+import { completeTask, listTasks, ScopeMissing } from "./tasks";
+import { ReconnectNeeded } from "./auth";
 
 const PUBLIC_PATHS = new Set(["/login", "/login.html", "/privacy", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/style.css", "/robots.txt", "/privacy.html"]);
 
@@ -86,6 +88,24 @@ export default {
     if (path.startsWith("/api/mail/") && req.method === "GET") {
       const m = await mailBody(env, path.slice("/api/mail/".length));
       return withHeaders(m ? json(m) : json({ error: "not found" }, 404));
+    }
+    if (path === "/api/tasks" && req.method === "GET") {
+      try {
+        return withHeaders(json({ tasks: await listTasks(env) }));
+      } catch (e) {
+        const reconnect = e instanceof ScopeMissing || e instanceof ReconnectNeeded;
+        return withHeaders(json({ error: String(e instanceof Error ? e.message : e), reconnect }, reconnect ? 403 : 502));
+      }
+    }
+    if (path === "/api/tasks/complete" && req.method === "POST") {
+      const { list, id } = (await req.json()) as { list: string; id: string };
+      if (!list || !id) return withHeaders(json({ error: "bad request" }, 400));
+      try {
+        await completeTask(env, list, id);
+        return withHeaders(json({ ok: true }));
+      } catch (e) {
+        return withHeaders(json({ error: String(e instanceof Error ? e.message : e) }, 502));
+      }
     }
     if (path === "/api/push/key") return withHeaders(json({ key: env.VAPID_PUBLIC }));
     if (path === "/api/push/subscribe" && req.method === "POST") {

@@ -8,6 +8,7 @@ const SCOPES = [
   "email",
   "https://www.googleapis.com/auth/calendar.readonly",
   "https://www.googleapis.com/auth/gmail.readonly",
+  "https://www.googleapis.com/auth/tasks", // read + tick off; the only write scope
 ].join(" ");
 
 const SESSION_DAYS = 90;
