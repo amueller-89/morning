@@ -101,7 +101,8 @@ function weatherLine(b) {
   // Warnings already say frost/ice; don't repeat them as tips.
   const warned = w.warnings.map((x) => x.headline.toLowerCase()).join(" ");
   const tips = w.tips.filter((t) => !(t === "Icy" && /ic|glätte|glatteis/.test(warned)));
-  const bits = [`${w.min}° / ${w.max}°`, ...tips, ...w.warnings.map((x) => "⚠ " + x.headline)];
+  const bits = [...tips.filter((t) => t !== "Icy" || !w.warnings.length)];
+  if (w.warnings.length) bits.unshift("⚠ " + w.warnings.map((x) => x.headline).join(", "));
   const details = h(
     "details",
     { class: "more" },
@@ -126,7 +127,7 @@ function weatherLine(b) {
 
 // One-line day strip: temperature curve, precipitation bars, key hours labelled.
 function timeline(hours, b) {
-  const W = 360, H = 64, top = 14, curveH = 22, barBase = 58, barMax = 16;
+  const W = 360, H = 66, top = 14, curveH = 20, barBase = 52, barMax = 14;
   const n = hours.length, dx = W / n;
   const ts = hours.map((x) => x.t), tmin = Math.min(...ts), tmax = Math.max(...ts), span = Math.max(1, tmax - tmin);
   const y = (t) => top + curveH - ((t - tmin) / span) * curveH;
@@ -140,12 +141,10 @@ function timeline(hours, b) {
     s.append(e);
     return e;
   };
-  // freezing line
-  if (tmin < 0 && tmax > 0) el("line", { x1: 0, x2: W, y1: y(0), y2: y(0), class: "zero" });
   // precipitation bars (opacity = probability, height = amount)
   hours.forEach((x, i) => {
     if (x.p < 15) return;
-    const hgt = Math.max(2, Math.min(barMax, (x.mm / 2) * barMax));
+    const hgt = Math.max(5, Math.min(barMax, 5 + (x.mm / 2) * barMax));
     el("rect", { x: i * dx + 2, y: barBase - hgt, width: dx - 4, height: hgt, rx: 2, class: x.snow ? "snowbar" : "rainbar", "fill-opacity": (0.25 + 0.75 * x.p / 100).toFixed(2) });
   });
   // temperature curve
@@ -156,15 +155,8 @@ function timeline(hours, b) {
     if (x.h % 3) return;
     const cx = (i + 0.5) * dx;
     el("text", { x: cx, y: y(x.t) - 5, class: "tlabel" }, `${Math.round(x.t)}°`);
-    el("text", { x: cx, y: H - 1, class: "hlabel" }, String(x.h));
+    el("text", { x: cx, y: H - 2, class: "hlabel" }, `${x.h}h`);
   });
-  // departure marker
-  const leave = b.commute?.best?.leave;
-  if (leave) {
-    const hh = +leave.slice(0, 2) + +leave.slice(3) / 60;
-    const i = hh - hours[0].h;
-    if (i >= 0 && i < n) el("line", { x1: (i + 0.5) * dx, x2: (i + 0.5) * dx, y1: 4, y2: barBase, class: "leaveline" });
-  }
   return s;
 }
 
@@ -198,7 +190,7 @@ function commuteCard(b) {
     "section",
     { class: `card accent ${tone}` },
     h("div", { class: "head" }, h("span", { class: "eyebrow" }, "Graues Kloster"), h("a", { class: "pill", href: c.mapsUrl, target: "_blank", rel: "noopener" }, "Maps")),
-    h("div", { class: "leave" }, "Leave home by ", h("b", {}, best.leave)),
+    h("div", { class: "leave" }, "Leave by ", h("b", {}, best.leave)),
     routeChips(best),
     h(
       "div",
@@ -206,6 +198,7 @@ function commuteCard(b) {
       `Arrive ${best.arrive} · ${best.marginMin} min buffer · ${best.transfers === 0 ? "direct" : best.transfers + " transfer" + (best.transfers > 1 ? "s" : "")}`,
       earlier ? ` · Earlier: ${earlier.leave}` : "",
     ),
+    c.early ? h("div", { class: "early" }, `${c.early.title} at ${c.early.time}: `, c.early.leave ? h("b", {}, `leave by ${c.early.leave}`) : "no connection found") : null,
     liveLines(c),
     h(
       "details",

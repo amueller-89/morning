@@ -144,6 +144,14 @@ export async function buildBriefing(env: Env, kind: Briefing["kind"], now = new 
     try {
       b.commute = await planCommute(env.MAPS_API_KEY, date, b.school.arrival, kind !== "evening");
       sources.commute = { ok: true };
+      // A school event before the first lesson (e.g. Adventssingen 07:45): also plan for that.
+      const early = b.school.notices
+        .filter((n) => !n.allDay && n.startLocal && n.startLocal < b.school!.arrival! && n.startLocal >= "06:30")
+        .sort((x, y) => x.startLocal!.localeCompare(y.startLocal!))[0];
+      if (early?.startLocal) {
+        const alt = await planCommute(env.MAPS_API_KEY, date, early.startLocal, kind !== "evening").catch(() => null);
+        b.commute.early = { title: early.title, time: early.startLocal, leave: alt?.best?.leave ?? null, arrive: alt?.best?.arrive ?? null };
+      }
       try {
         await addLiveCheck(date, b.commute);
         sources.transitLive = { ok: true };

@@ -64,7 +64,7 @@ header .meta { display: flex; gap: 10px; align-items: center; }
 .blue { --accent: var(--blue); }
 
 /* Commute */
-.leave { font-size: 34px; font-weight: 700; letter-spacing: -.02em; margin: 2px 0 6px; }
+.leave { font-size: clamp(24px, 8vw, 34px); font-weight: 700; letter-spacing: -.02em; margin: 2px 0 6px; }
 .leave b { color: var(--accent); font-weight: 700; }
 .route { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
 .line { font-weight: 700; font-size: 12.5px; padding: 2px 7px; border-radius: 6px; background: #2a3548; color: var(--text); }
@@ -158,3 +158,6 @@ details.routine[open] > summary::before { content: "▾ "; }
 .task.done .ttl { text-decoration: line-through; }
 .task .due { font-size: 12px; color: var(--muted); }
 .task .due.over { color: var(--coral); }
+
+.early { margin-top: 8px; font-size: 13.5px; color: var(--amber); }
+.early b { font-weight: 700; }

@@ -36,6 +36,7 @@ export interface Commute {
   mapsUrl: string;
   basis: "planned" | "live-checked";
   live?: LiveCheck;
+  early?: { title: string; time: string; leave: string | null; arrive: string | null }; // earlier school event than first lesson
   liveAlternative?: { connection: Connection; live: LiveCheck };
 }
 
