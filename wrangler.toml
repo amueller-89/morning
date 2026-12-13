@@ -17,7 +17,7 @@ id = "REPLACE_WITH_KV_ID"   # npx wrangler kv namespace create morning
 crons = ["30 21 * * *", "30 22 * * *", "28 4 * * *", "28 5 * * *"]
 
 [vars]
-OWNER_EMAIL = "REPLACE_WITH_YOUR_GMAIL"
+OWNER_EMAIL = "amuellermathtuberlin@gmail.com"
 OWNER_NAME = "Alexander"
 HER_CALENDAR_ID = "sajbenda@gmail.com"
 

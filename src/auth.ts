@@ -11,6 +11,11 @@ const SCOPES = [
 ].join(" ");
 
 const SESSION_DAYS = 90;
+
+/** gmail.com and googlemail.com are the same mailbox; Google may report either. */
+export function normEmail(e: string): string {
+  return e.trim().toLowerCase().replace(/@googlemail\.com$/, "@gmail.com");
+}
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
@@ -58,7 +63,7 @@ export async function isAuthed(req: Request, env: Env): Promise<boolean> {
   const ok = await crypto.subtle.verify("HMAC", await hmacKey(env.SESSION_SECRET), unb64url(sig), enc.encode(payload));
   if (!ok) return false;
   const data = JSON.parse(dec.decode(unb64url(payload))) as { email: string; exp: number };
-  return data.email === env.OWNER_EMAIL.toLowerCase() && data.exp > Date.now();
+  return normEmail(data.email) === normEmail(env.OWNER_EMAIL) && data.exp > Date.now();
 }
 
 function redirectUri(req: Request): string {
@@ -105,14 +110,14 @@ export async function callback(req: Request, env: Env): Promise<Response> {
   const tok = (await r.json()) as { id_token: string; refresh_token?: string; access_token: string; expires_in: number };
   // id_token comes straight from Google's token endpoint over TLS, so decoding without verifying the signature is fine here.
   const claims = JSON.parse(dec.decode(unb64url(tok.id_token.split(".")[1]))) as { email: string; email_verified: boolean };
-  if (!claims.email_verified || claims.email.toLowerCase() !== env.OWNER_EMAIL.toLowerCase()) {
+  if (!claims.email_verified || normEmail(claims.email) !== normEmail(env.OWNER_EMAIL)) {
     return new Response("This dashboard is private.", { status: 403 });
   }
   if (tok.refresh_token) await storeRefreshToken(env, tok.refresh_token);
   await env.KV.put("google:access", JSON.stringify({ token: tok.access_token, exp: Date.now() + (tok.expires_in - 60) * 1000 }));
   await env.KV.delete("google:needsReconnect");
 
-  const payload = b64url(enc.encode(JSON.stringify({ email: claims.email.toLowerCase(), exp: Date.now() + SESSION_DAYS * 864e5 })));
+  const payload = b64url(enc.encode(JSON.stringify({ email: normEmail(claims.email), exp: Date.now() + SESSION_DAYS * 864e5 })));
   const session = `${payload}.${await sign(env.SESSION_SECRET, payload)}`;
   const h = new Headers({ Location: "/" });
   h.append("Set-Cookie", cookie("session", session, SESSION_DAYS * 86400));

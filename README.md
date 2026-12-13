@@ -7,16 +7,15 @@ Private daily briefing PWA. Cloudflare Worker + Cron + KV. See the plan doc for 
 1. `npm install`
 2. `npx wrangler login`
 3. `npx wrangler kv namespace create morning` and paste the id into `wrangler.toml`.
-4. Set `OWNER_EMAIL` in `wrangler.toml` to your Gmail address.
-5. `npx wrangler deploy` once to get your URL (`https://morning.<you>.workers.dev`).
-6. Google Cloud console:
+4. `npx wrangler deploy` once to get your URL (`https://morning.<you>.workers.dev`).
+5. Google Cloud console:
    - New project, enable **Google Calendar API**, **Gmail API**, **Routes API**.
    - Google Auth Platform: audience **External**, add yourself as test user, scopes
      `openid`, `email`, `calendar.readonly`, `gmail.readonly`. Try **Publish app** to avoid 7-day token expiry.
    - Clients: create **Web application**, redirect URI `https://morning.<you>.workers.dev/auth/callback`.
    - Billing: attach a billing account. Credentials: API key restricted to **Routes API**.
      Quotas: cap Routes API at ~50 requests/day. Budgets: alert at 5 EUR.
-7. Secrets:
+6. Secrets:
    ```sh
    npx wrangler secret put GOOGLE_CLIENT_ID
    npx wrangler secret put GOOGLE_CLIENT_SECRET
@@ -24,7 +23,7 @@ Private daily briefing PWA. Cloudflare Worker + Cron + KV. See the plan doc for 
    openssl rand -base64 32 | npx wrangler secret put SESSION_SECRET
    openssl rand 32 | base64 | tr '+/' '-_' | tr -d '=' | npx wrangler secret put TOKEN_KEY
    ```
-8. Open the URL, sign in with Google, tap **Generate now**. In Chrome on Android: menu > Add to Home screen.
+7. Open the URL, sign in with Google, tap **Generate now**. In Chrome on Android: menu > Add to Home screen.
 
 ## Schedule
 
