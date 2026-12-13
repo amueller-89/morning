@@ -145,7 +145,12 @@ function timeline(hours, b) {
   hours.forEach((x, i) => {
     if (x.p < 20) return;
     const size = x.mm >= 1 ? 13 : x.mm >= 0.3 ? 11 : 9;
-    el("text", { x: (i + 0.5) * dx, y: barBase - 2, class: x.snow ? "snowg" : "raing", "font-size": size, "fill-opacity": (0.3 + 0.7 * x.p / 100).toFixed(2) }, x.snow ? "❄" : "●");
+    const op = (0.3 + 0.7 * x.p / 100).toFixed(2);
+    if (x.snow) el("text", { x: (i + 0.5) * dx, y: barBase - 2, class: "snowg", "font-size": size, "fill-opacity": op }, "❄");
+    else {
+      const k = size / 11; // droplet path, ~11px tall at k=1
+      el("path", { d: "M0,-6 C2.2,-2.5 3.6,-0.5 3.6,1.6 A3.6,3.6 0 0 1 -3.6,1.6 C-3.6,-0.5 -2.2,-2.5 0,-6Z", class: "raing", "fill-opacity": op, transform: `translate(${(i + 0.5) * dx},${barBase - 6}) scale(${k})` });
+    }
   });
   // temperature curve
   const pts = hours.map((x, i) => `${(i + 0.5) * dx},${y(x.t)}`).join(" ");
