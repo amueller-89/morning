@@ -53,6 +53,11 @@ function b64urlDecode(s: string): string {
 function htmlToText(html: string): string {
   return html
     .replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, "")
+    // keep links as [text](url); everything else becomes plain text
+    .replace(/<a\b[^>]*href=["'](https?:[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href, inner) => {
+      const t = inner.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+      return t ? `[${t}](${href})` : "";
+    })
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|tr|li|h\d)>/gi, "\n")
     .replace(/<[^>]+>/g, "")
@@ -77,7 +82,7 @@ export function cleanBody(text: string): string {
     if (/(unsubscribe|abmelden|newsletter abbestellen|view in browser|im browser ansehen|impressum)/i.test(l) && l.length < 160) continue;
     out.push(l);
   }
-  return out.join("\n").replace(/https?:\/\/\S{60,}/g, "[link]").replace(/\n{3,}/g, "\n\n").trim();
+  return out.join("\n").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 function walk(part: any, acc: { plain: string[]; html: string[]; att: { name: string; size: number }[] }) {

@@ -410,7 +410,7 @@ function mailRow(m, compact) {
         h("div", { class: "small muted" }, `${m.subject} · ${fmtMailDate.format(new Date(m.date))}`),
         m.attachments?.length ? h("div", { class: "small faint" }, "📎 " + m.attachments.map((a) => `${a.name} (${Math.max(1, Math.round(a.size / 1024))} KB)`).join(", ")) : null,
         gmailButton(m),
-        h("div", { class: "mail-text" }, j?.body || "(Body no longer stored.)"),
+        mailText(j?.body || "(Body no longer stored.)"),
       ].filter(Boolean));
     } catch {
       body.replaceChildren(h("div", { class: "faint small" }, "Couldn't load this email."));
@@ -427,6 +427,27 @@ function gmailButton(m) {
   const a = h("a", { class: "pill gm", href: GMAIL_APP }, "Open in Gmail (subject copied)");
   a.addEventListener("click", () => { navigator.clipboard?.writeText(m.subject).catch(() => {}); });
   return a;
+}
+
+// Render plain-text mail: paragraphs, [text](url) and bare URLs as tappable links (never auto-loaded).
+function mailText(body) {
+  const box = h("div", { class: "mail-text" });
+  const LINK = /\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]+)\)|\(?(https?:\/\/[^\s<>()\]]+)\)?/g;
+  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "link"; } };
+  for (const para of body.split(/\n{2,}/)) {
+    const p = h("p");
+    let last = 0, m;
+    while ((m = LINK.exec(para))) {
+      p.append(para.slice(last, m.index));
+      let url = m[2] || m[3], end = m.index + m[0].length;
+      if (!m[2]) { const t = url.match(/[.,;:!?]+$/); if (t) { url = url.slice(0, -t[0].length); end -= t[0].length + (m[0].endsWith(")") ? 1 : 0); } }
+      p.append(h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, m[1] || host(url)));
+      last = end;
+    }
+    p.append(para.slice(last));
+    if (p.textContent.trim()) box.append(p);
+  }
+  return box;
 }
 
 function insightsBanners(b) {
