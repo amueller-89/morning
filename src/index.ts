@@ -4,7 +4,7 @@ import { buildBriefing, type Briefing } from "./briefing";
 import { berlinDate, berlinParts, berlinTime } from "./time";
 import { saveSubscription, sendPushAll } from "./push";
 
-const PUBLIC_PATHS = new Set(["/login.html", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/style.css", "/robots.txt", "/privacy.html"]);
+const PUBLIC_PATHS = new Set(["/login", "/login.html", "/privacy", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/style.css", "/robots.txt", "/privacy.html"]);
 
 const SECURITY_HEADERS: Record<string, string> = {
   "X-Robots-Tag": "noindex, nofollow, noarchive",
@@ -62,7 +62,7 @@ export default {
     const authed = await isAuthed(req, env);
     if (!authed) {
       if (path.startsWith("/api/")) return withHeaders(json({ error: "unauthenticated" }, 401));
-      return withHeaders(Response.redirect(new URL("/login.html", req.url).toString(), 302));
+      return withHeaders(Response.redirect(new URL("/login", req.url).toString(), 302));
     }
 
     if (path === "/api/briefing" && req.method === "GET") {

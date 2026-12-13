@@ -349,7 +349,7 @@ function render(data) {
 async function load() {
   try {
     const r = await fetch("/api/briefing", { cache: "no-store" });
-    if (r.status === 401) return (location.href = "/login.html");
+    if (r.status === 401) return (location.href = "/login");
     render(await r.json());
   } catch {
     if (!$app.querySelector("header")) $app.replaceChildren(h("p", { class: "empty" }, "Offline and nothing cached yet."));

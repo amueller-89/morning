@@ -126,7 +126,7 @@ export async function callback(req: Request, env: Env): Promise<Response> {
 }
 
 export function logout(): Response {
-  return new Response(null, { status: 302, headers: { Location: "/login.html", "Set-Cookie": cookie("session", "", 0) } });
+  return new Response(null, { status: 302, headers: { Location: "/login", "Set-Cookie": cookie("session", "", 0) } });
 }
 
 // ---- Refresh token storage, AES-GCM encrypted at rest in KV ----
