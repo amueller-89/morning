@@ -1,5 +1,5 @@
 // Network-first for the app shell and API, cache fallback so the last briefing shows offline.
-const CACHE = "morning-v15";
+const CACHE = "morning-v16";
 const SHELL = ["/", "/app.js", "/style.css", "/icon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
