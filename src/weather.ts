@@ -88,7 +88,7 @@ export async function getWeather(date: string, keyTime: string | null): Promise<
       t: Math.round(h.temperature_2m[i] * 10) / 10,
       p: h.precipitation_probability[i] ?? 0,
       mm: h.precipitation[i] ?? 0,
-      snow: (h.snowfall[i] ?? 0) > 0,
+      snow: (h.snowfall[i] ?? 0) > 0 || [71, 73, 75, 77, 85, 86].includes(h.weather_code[i]) || (snowy && h.temperature_2m[i] <= 1.5),
     });
 
   return {
