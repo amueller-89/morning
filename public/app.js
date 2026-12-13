@@ -236,9 +236,9 @@ function agendaItems(b) {
 }
 
 function agendaCard(b) {
-  if (b.sources.calendar?.ok === false) return h("section", { class: "card" }, h("div", { class: "eyebrow" }, "Today"), h("p", { class: "empty" }, "Calendar unavailable."));
-  const items = agendaItems(b);
   const title = b.date > todayBerlin() ? "Tomorrow" : "Today";
+  const items = agendaItems(b);
+  if (b.sources.calendar?.ok === false && !items.length) return h("section", { class: "card" }, h("div", { class: "eyebrow" }, title), h("p", { class: "empty" }, "Calendar unavailable."));
   return h(
     "section",
     { class: "card" },

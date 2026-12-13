@@ -75,7 +75,8 @@ export async function getWeather(date: string, keyTime: string | null): Promise<
   const wetEarlier = h.precipitation.slice(0, 10).some((x: number) => x > 0);
   if (morningMin <= 1 && (wetEarlier || snow)) tips.push("Icy pavements likely");
   else if (morningMin <= 0) tips.push("Possible frost on paths");
-  if (snow) tips.push("Snow possible" + (window ? ` ${window}` : ""));
+  const snowy = snow || icon === "snow";
+  if (snowy) tips.push("Snow possible" + (window ? ` ${window}` : ""));
   else if (probMax >= 50) tips.push("Bring an umbrella");
   if (max <= 5) tips.push("Warm jacket");
   if ((j.daily.wind_gusts_10m_max[0] ?? 0) >= 60) tips.push("Strong gusts");

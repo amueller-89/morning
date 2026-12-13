@@ -110,6 +110,10 @@ export async function buildBriefing(env: Env, kind: Briefing["kind"], now = new 
   if (sources.calendar.ok) {
     b.school = schoolDay(date, school, holidays, mine);
     b.comingUp = upcoming(date, school);
+  } else {
+    // Without the calendar we can't see holidays or Kurzstunden; assume the regular timetable, and say so.
+    b.school = schoolDay(date, [], [], []);
+    if (b.school.teaching) b.school.flags.push("School calendar unavailable: assuming the regular timetable (holidays and Kurzstunden not checked).");
   }
 
   // ---- Agenda: my calendars + holidays + relevant school notices, deduped ----
