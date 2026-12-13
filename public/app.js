@@ -421,7 +421,7 @@ function render(data) {
     $app.append(h("p", { class: "empty" }, "No briefing yet."), h("button", { class: "btn", onclick: manualRefresh }, "Generate now"));
     return;
   }
-  $app.append(header(b), weatherLine(b), ...flags(b), ...insightsBanners(b), commuteCard(b) || freeDayCard(b) || "", agendaCard(b), mailCard(b) || "", herCard(b) || "", comingUpCard(b) || "", routineMail(b) || "", footer(b, data.lastError));
+  $app.append(header(b), weatherLine(b), ...flags(b), ...insightsBanners(b), commuteCard(b) || freeDayCard(b) || "", agendaCard(b), herCard(b) || "", mailCard(b) || "", comingUpCard(b) || "", routineMail(b) || "", footer(b, data.lastError));
 }
 
 // ---------- data ----------
