@@ -346,7 +346,7 @@ function footer(b, lastError) {
   return h(
     "div",
     {},
-    h("div", { class: "foot" }, h("a", { class: "btn", href: "intent://#Intent;package=com.google.android.gm;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end" }, "Open Gmail"), pushButton(), h("a", { class: "faint", href: "/auth/logout" }, "Sign out")),
+    h("div", { class: "foot" }, h("a", { class: "btn", href: GMAIL_APP }, "Open Gmail"), pushButton(), h("a", { class: "faint", href: "/auth/logout" }, "Sign out")),
     h(
       "div",
       { class: "status" },
@@ -420,7 +420,7 @@ function mailRow(m, compact) {
 }
 
 // Gmail's Android app has no deep link to a single message. On Android: copy the subject, open the app.
-const GMAIL_APP = "intent://#Intent;package=com.google.android.gm;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end";
+const GMAIL_APP = "intent://#Intent;scheme=googlegmail;package=com.google.android.gm;S.browser_fallback_url=https%3A%2F%2Fmail.google.com%2F;end";
 function gmailButton(m) {
   if (!/Android/i.test(navigator.userAgent))
     return h("a", { class: "pill gm", href: `https://mail.google.com/mail/u/0/#all/${m.threadId || m.id}`, target: "_blank", rel: "noopener" }, "Open in Gmail");
