@@ -125,15 +125,10 @@ export default {
     // Crons fire for both CET and CEST; act only when Berlin wall clock says it's time.
     const p = berlinParts(new Date(event.scheduledTime));
     const mins = p.hour * 60 + p.minute;
-    if (Math.abs(mins - (23 * 60 + 30)) <= 10) ctx.waitUntil(refresh(env, "evening"));
-    else if (Math.abs(mins - (6 * 60 + 28)) <= 10)
-      ctx.waitUntil(
-        refresh(env, "morning").finally(async () => {
-          // Notify at 06:30 sharp-ish: wait out the remainder if the refresh was quick.
-          const wait = berlinTime(berlinDate(new Date()), "06:30").getTime() - Date.now();
-          if (wait > 0 && wait < 5 * 60000) await new Promise((r) => setTimeout(r, wait));
-          await sendPushAll(env);
-        }),
-      );
+    // 19:00 plan tomorrow; 00:00 refresh for the new day; 06:20 final refresh + push.
+    const near = (h: number, m: number) => Math.abs(mins - (h * 60 + m)) <= 10;
+    if (near(19, 0)) ctx.waitUntil(refresh(env, "evening"));
+    else if (near(0, 0)) ctx.waitUntil(refresh(env, "morning"));
+    else if (near(6, 20)) ctx.waitUntil(refresh(env, "morning").finally(() => sendPushAll(env)));
   },
 } satisfies ExportedHandler<Env>;

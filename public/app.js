@@ -360,7 +360,7 @@ function footer(b, lastError) {
 
 function pushButton() {
   if (!("PushManager" in window) || Notification.permission === "granted" && localStorage.pushOk) return null;
-  return h("button", { class: "btn", onclick: enablePush }, "🔔 06:30");
+  return h("button", { class: "btn", onclick: enablePush }, "🔔 06:20");
 }
 
 async function enablePush(ev) {

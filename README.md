@@ -27,7 +27,7 @@ Private daily briefing PWA. Cloudflare Worker + Cron + KV. See the plan doc for 
 
 ## Schedule
 
-Crons run at 21:30/22:30 and 04:28/05:28 UTC; the Worker only acts at 23:30 and 06:28 Berlin time,
+Crons run at 17/18:00, 22/23:00 and 04/05:20 UTC; the Worker only acts at 19:00, 00:00 and 06:20 Berlin time (push at 06:20),
 so DST needs no maintenance. The evening run briefs the next day; the morning run refreshes today.
 
 ## Status
