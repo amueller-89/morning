@@ -14,7 +14,7 @@ id = "866fd976496f46bb94c7789c0a728306"
 
 [triggers]
 # Cron is UTC. Both DST variants are scheduled; the code only acts at 23:30 / 06:30 Berlin time.
-crons = ["0 17 * * *", "0 18 * * *", "0 22 * * *", "0 23 * * *", "20 4 * * *", "20 5 * * *"]
+crons = ["0 17,18,22,23 * * *", "20 4,5 * * *"]
 
 [vars]
 OWNER_EMAIL = "amuellermathtuberlin@gmail.com"
